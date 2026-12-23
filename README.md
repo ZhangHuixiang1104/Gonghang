@@ -1,8 +1,27 @@
 # 行止
 
-> 行止是一个依托银行场景的青年近期资金规划应用：帮助用户看懂已发生的收支、整理账目、安排近期资金，并在收入、支出或计划变化后调整安排。当前仓库用于本地联调和竞赛演示，不代表已接入真实银行或正式上线。
+> 行止是一个依托银行场景的青年近期资金规划应用：帮助用户看懂已发生的收支、整理账目、安排近期资金，并在收入、支出或计划变化后调整安排。仓库用于开发与竞赛展示，并提供独立的公网演示实例；资金与交易采用Demo/模拟模式，不代表真实银行生产接入。
 
-详细产品口径、业务规则、架构导航、开发状态和验收步骤统一见 [`xingzhi/doc/`](xingzhi/doc/)。本 README 只作为开发者启动入口，不另建 `xingzhi/README.md` 或平行进度文档。
+详细产品口径、业务规则、架构导航、开发状态和验收步骤统一见 [`xingzhi/doc/`](xingzhi/doc/)。本 README 提供公开演示与开发启动入口，不另建 `xingzhi/README.md` 或平行进度文档。
+
+## 在线体验与工程亮点
+
+[**打开行止H5演示**](https://82.157.170.233/xingzhi/) · [实测方法与业务流程](xingzhi/doc/09-public-demo-and-evaluation.md)
+
+| 演示账号 | 密码 | 可体验内容 |
+|---|---|---|
+| `consumer-a@xingzhi.local` | `Demo1104!` | 收支汇总、预算与资金走势、真实Agent解释、待确认规划草稿 |
+
+2026-12-23已通过公网HTTPS、浏览器登录、未登录拦截、预算/现金流接口与真实模型调用验收。公开账号仅为消费者；后台数据库、模型凭据及商户/审核账号不公开。网页展示的是Demo资金，交易采用simulation，Agent先解释或保存草稿，正式预算和交易保留独立确认路径。
+
+| 业务问题 | 技术方案与实测结果 |
+|---|---|
+| 模型建议被误当成用户已确认事实 | 工具白名单、Zod校验、金额日期核验，区分建议与明确输入；32轮真实Agent评测，**8次草稿均保留明确金额和待补字段**，未新增订单或支付操作 |
+| 重复确认导致重复建单或任务 | 用户/路由/请求键幂等、PostgreSQL事务、统一行锁顺序与资金/预算/报价版本复核；**32并发确认×3轮，每轮仅1笔订单和1个任务** |
+| Worker中断后旧执行者迟到写回 | SKIP LOCKED领取、任务与操作双租约版本；**三轮均成功接管原任务，并拒绝旧执行者及已完成任务重放** |
+| 不同资金状态被模型混算 | 整数分逐日核算，区分已确认资金、预计收入和待退款，按账目覆盖计划避免重复占用；未知信息保留未知状态 |
+
+结果来自2026-12-22冻结源码的隔离验证；银行与渠道事实为合成/模拟数据，云端文字模型真实调用。运行完成与机械检查不等于回答准确率；并发防重也不是线上吞吐上限。[查看详细方法、原始记录范围与验收边界](xingzhi/doc/09-public-demo-and-evaluation.md)。
 
 ## 1. 代码结构
 
@@ -38,7 +57,7 @@ Windows PowerShell：
 Copy-Item .\xingzhi\.env.example xingzhi\.env
 ```
 
-编辑 `xingzhi/.env` 时至少确认本地数据库连接、`PORT=8877`、网页来源和 `PAYMENT_MODE=simulation`；设置只供本机使用的 `SEED_DEMO_PASSWORD`。不要提交 `.env`，不要把数据库密码、测试密码、模型密钥或支付密钥写入文档、代码、截图或聊天记录。
+编辑 `xingzhi/.env` 时至少确认本地数据库连接、`PORT=8877`、网页来源和 `PAYMENT_MODE=simulation`；设置只供本机使用的 `SEED_DEMO_PASSWORD`。不要提交 `.env`，不要把数据库密码、私有测试密码、模型密钥或支付密钥写入文档、代码、截图或聊天记录。
 
 ## 3. 启动项目
 
@@ -136,6 +155,8 @@ Simulation 是本地业务链证据，支付宝 Sandbox 是独立渠道环境，
 
 ## 7. 当前阶段
 
+**2026-12-22/23补充验证**：完成独立PostgreSQL回归、32轮真实Agent评测与32并发三轮业务验证，并部署独立消费者H5演示。新记录见[公网演示与评测](xingzhi/doc/09-public-demo-and-evaluation.md)。以下为此前仓库整理时的检查快照，保留其原执行范围；未把当时未运行的全仓命令改写为已通过。
+
 本次仓库整理后实际执行的检查：`pnpm install --frozen-lockfile` 通过，`pnpm -r typecheck` 四个工作区全部通过，`pnpm test:pages` 12/12、`pnpm test:device` 14/14 通过，`pnpm build:miniapp:weapp` 与 `pnpm build:web` 构建通过（微信产物中 `plan-history`、`ai-history`、`profile-info` 三个分包页均已带 `navigationStyle: custom`）；`pnpm test:targeted` 因本机 PostgreSQL（127.0.0.1:5432）未运行而未执行，微信开发者工具、真机及 Sandbox 仍未验收。逐轮来源与未覆盖范围见[验证记录](xingzhi/doc/06-verification-log.md)，阶段顺序见[04-development.md](xingzhi/doc/04-development.md)。
 
 ## 8. 文档导航
@@ -150,6 +171,7 @@ Simulation 是本地业务链证据，支付宝 Sandbox 是独立渠道环境，
 | [`06-verification-log.md`](xingzhi/doc/06-verification-log.md) | 逐轮验证与实施记录（2026-09-22 起，只追加） |
 | [`07-review-snapshot.md`](xingzhi/doc/07-review-snapshot.md) | 2026-09-27 消费者端业务闭环审查快照（历史，不再维护） |
 | [`08-frontend-design-spec.md`](xingzhi/doc/08-frontend-design-spec.md) | 小程序前端设计参考稿 v1（非交付契约） |
+| [`09-public-demo-and-evaluation.md`](xingzhi/doc/09-public-demo-and-evaluation.md) | 公网演示账号、业务流程、真实模型与并发验证 |
 | [开发接力指南](开发接力指南.md) | 同事接手的环境准备、协作边界及每轮开发后的交接摘要 |
 
 文档中的“已实现”“已有记录”“外部待验收”和“后续方向”含义不同；没有实际证据的能力必须继续保留为待验证。
